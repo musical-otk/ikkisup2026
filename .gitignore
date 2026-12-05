@@ -7,3 +7,7 @@ desktop.ini
 *.bak
 _recap_work/
 _recap_*.html
+_recap2_demo.html
+
+# 정산판 디자인 시안 작업장 (배포·커밋 안 함)
+_recap_design/

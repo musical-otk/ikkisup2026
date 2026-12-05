@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>정산판 v2 굽기 (배포 안 됨)</title>
+<!--
+  정산판 v2(통제 도시의 기록 문서)의 '변하지 않는 부분'을 그림으로 굽는 틀. 배포되지 않는다(_ 접두사).
+  scripts/bake_recap2.mjs 가 이 페이지를 headless Edge 로 열어
+    recap2/img/static.jpg — 배경·로고·사진·이름·배역·'/ 전체'·막대 바탕·좌석 빈칸·STAGE·범례·라벨·표 선(지퍼백 밑 포함)·지퍼백 (2400×1800)
+    recap2/layout.json    — 숫자·막대·좌석 색·요약 값처럼 바뀌는 것을 그릴 자리 + 그림 버전 해시
+  를 만든다. recap2.html 은 그 위에 바뀌는 것만 canvas 로 그린다.
+
+  다시 굽기: 사진(recap/profile/<배우>.jpg)·스케줄(schedule.json → '/ 전체')·좌석(seating.json)이 바뀌면
+      node scripts/bake_recap2.mjs
+  배우가 새로 들어오면 IBM Plex Sans KR 부분 글꼴(recap2/fonts)에 그 이름 글자가 없을 수 있다 —
+  원본 TTF 에서 pyftsubset 으로 다시 자른다 (scripts/bake_recap2.mjs 맨 위 설명).
+  재료: _recap2_src/bg.jpg(배경), logo.png(포스터에서 오린 로고), bag.png(지퍼백의 이끼·가장자리·반사광 — 표 선 위에 얹는다)
+-->
+<style>
+@font-face { font-family: 'CP'; src: url('recap2/fonts/CourierPrime-Regular.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'CP'; src: url('recap2/fonts/CourierPrime-Bold.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Plex'; src: url('recap2/fonts/IBMPlexSansKR-Regular.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Plex'; src: url('recap2/fonts/IBMPlexSansKR-Medium.woff2') format('woff2'); font-weight: 500; }
+/* 규칙: 잉크 #2A2F31 · 흐린 잉크 #4F5556 · 청록 #1A6B72 은 데이터에만 · 선 1px · 모서리 직각 · 라벨 "NN NAME" Courier 대문자 */
+:root { --ink: #2A2F31; --mute: #4F5556; --teal: #1A6B72; --t2: #4A8285; --t1: #7FA2A1; --rule: rgba(42,47,49,.55); --empty: rgba(42,47,49,.13); }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #1d2122; }
+#card { position: relative; width: 1200px; height: 900px; overflow: hidden; background: #1d2122 url('_recap2_src/bg.jpg') 0 0 / 1200px 900px no-repeat; color: var(--ink); }
+.a { position: absolute; white-space: nowrap; }
+.lab { font: 400 11px/12px 'CP'; letter-spacing: .22em; color: var(--ink); }
+.lab b { font-weight: 700; margin-right: .5em; }
+.small { font: 400 10px/12px 'CP'; letter-spacing: .14em; color: var(--mute); }
+.rule { position: absolute; height: 1px; background: var(--rule); }
+.role { font: 500 11px/14px 'Plex'; color: var(--mute); letter-spacing: .04em; }
+.role i { font: 400 10px/14px 'CP'; font-style: normal; letter-spacing: .1em; margin-right: 6px; }
+.photo { position: absolute; width: 64px; height: 80px; overflow: hidden; outline: 1px solid rgba(42,47,49,.45); background: #9a9890; }
+.photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; filter: saturate(.72) contrast(1.02) sepia(.06); display: block; }
+.name { font: 500 13px/16px 'Plex'; color: var(--ink); }
+.of { font: 400 10px/18px 'CP'; color: var(--mute); letter-spacing: .02em; }
+.bar { position: absolute; height: 3px; background: var(--empty); }
+.seat { position: absolute; width: 12px; height: 12px; background: var(--empty); }
+.rowl { font: 400 9px/12px 'CP'; color: var(--mute); width: 12px; }
+.stage { position: absolute; background: rgba(42,47,49,.09); font: 400 9px/14px 'CP'; letter-spacing: .6em; color: var(--mute); text-align: center; }
+.leg { font: 400 10px/12px 'CP'; color: var(--mute); letter-spacing: .06em; }
+.leg i { display: inline-block; width: 9px; height: 9px; vertical-align: -1px; margin: 0 4px 0 10px; }
+.fk { font: 400 10px/12px 'CP'; letter-spacing: .2em; color: var(--mute); }
+.tab { font: 400 11px/12px 'CP'; letter-spacing: .3em; color: rgba(205,201,192,.55); }
+</style>
+</head>
+<body>
+<div id="card"></div>
+<script>
+// 바뀌는 글자의 자리(글자 바닥선·오른쪽 끝)는 여기 숫자로 정하고 layout.json 에 그대로 적는다.
+// 글꼴 상자 여백 때문에 DOM 으로 재면 1~3px 흔들려서, 굽는 쪽도 canvas 와 같은 기준(바닥선)으로 놓는다.
+const card = document.getElementById('card');
+function el(cls, x, y, html, style) {
+  const d = document.createElement('div'); d.className = cls; d.style.left = x + 'px'; d.style.top = y + 'px';
+  if (html != null) d.innerHTML = html; if (style) Object.assign(d.style, style); card.appendChild(d); return d;
+}
+// 바닥선 기준으로 글자 놓기 (canvas 로 재서 top 을 맞춘다) — align: left|right
+const mctx = document.createElement('canvas').getContext('2d');
+function textAt(cls, text, x, baseline, align, extra) {
+  const d = el('a ' + cls, 0, 0, text, extra);
+  const cs = getComputedStyle(d);
+  // 한 줄 상자의 바닥선 = top + (line-height - (ascent+descent))/2 + ascent
+  mctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = mctx.measureText('Hg가'), lh = parseFloat(cs.lineHeight);
+  const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+  d.style.top = (baseline - ((lh - (asc + desc)) / 2 + asc)) + 'px';
+  if (align === 'right') { d.style.left = 'auto'; d.style.right = (1200 - x) + 'px'; } else d.style.left = x + 'px';
+  return d;
+}
+const loadJson = n => fetch(n, { cache: 'no-store' }).then(r => r.json());
+
+(async () => {
+  const [info, schedule, seating] = await Promise.all([loadJson('show-info.json'), loadJson('schedule.json'), loadJson('seating.json')]);
+  await document.fonts.load("400 11px CP"); await document.fonts.load("700 11px CP");
+  await document.fonts.load("400 11px Plex"); await document.fonts.load("500 13px Plex");
+  const B = { card: { w: 1200, h: 900 }, note: '_recap2_bake.html 이 만든 자리표 — 손으로 고치지 말고 node scripts/bake_recap2.mjs 로 다시 굽는다',
+              bakedAt: new Date().toISOString(), scheduleLength: schedule.length, cells: [], seats: [] };
+
+  /* 폴더 탭 */
+  el('a tab', 0, 60, 'ARCHIVE FILE &nbsp;·&nbsp; THE MOSS FOREST', { width: '1478px', textAlign: 'center' });
+
+  /* ── 왼쪽 장: 01 CAST ── 도장(오른쪽 끝 x≈166)·클립(≈185) 을 비켜 x 192 부터 */
+  const LX = 192, LR = 562, CW = (LR - LX - 20) / 3, PW = 64, PH = 80;
+  el('a lab', LX, 158, '<b>01</b>CAST');
+  info.roles.forEach((r, i) => {
+    const top = 184 + i * 114;
+    el('a role', LX, top, `<i>${String(i + 1).padStart(2, '0')}</i>${r.label}`);
+    r.actors.forEach((a, j) => {
+      const x = Math.round(LX + j * (CW + 10)), py = top + 20;
+      el('photo', x, py, `<img src="recap/profile/${encodeURIComponent(a)}.jpg" alt="">`);
+      const tx = x + PW + 8, tw = Math.round(CW - PW - 8), right = tx + tw;
+      el('a name', tx, py - 1, a);
+      const total = schedule.filter(s => s[r.key] === a).length;
+      const base = py + PH - 11;                     // 숫자·'/ 전체' 바닥선
+      const of = textAt('of', '/' + total, right, base, 'right');
+      el('bar', tx, py + PH - 3, null, { width: tw + 'px' });
+      B.cells.push({ role: r.key, actor: a, total, right: right - of.getBoundingClientRect().width - 1, baseline: base, size: 17,
+                     bar: { x: tx, y: py + PH - 3, w: tw, h: 3 } });
+    });
+  });
+
+  /* ── 오른쪽 장 ── */
+  const RX = 644, RR = 1089;
+  const logo = document.createElement('img'); logo.src = '_recap2_src/logo.png'; logo.className = 'a';
+  Object.assign(logo.style, { left: RX + 'px', top: '156px', height: '56px' }); card.appendChild(logo);
+  await logo.decode();
+  const meta = [['VIEWING RECORD', { color: 'var(--ink)' }], [info.startDate.replace(/-/g, '.') + ' — ' + info.endDate.slice(5).replace('-', '.'), {}],
+                [`${info.venue} · ${info.title}`, { font: "400 10px/12px 'Plex'", letterSpacing: '.08em' }]];
+  meta.forEach(([t, st], i) => el('a small', 0, 166 + i * 16, t, Object.assign({ left: 'auto', right: (1200 - RR) + 'px' }, st)));
+  el('rule', RX, 226, null, { width: (RR - RX) + 'px' });
+
+  // 02 SEATS
+  el('a lab', RX, 240, '<b>02</b>SEATS');
+  el('a leg', 0, 240, `<i style="background:var(--t1)"></i>1<i style="background:var(--t2)"></i>2<i style="background:var(--teal)"></i>3+`, { left: 'auto', right: (1200 - RR) + 'px' });
+  const SX0 = RX + 16, SX1 = RR - 16, AISLE = 8, P1 = (SX1 - SX0 - AISLE) / 26, PY = 15, CELL = 12;
+  el('stage', SX0, 262, 'STAGE', { width: (26 * P1 + AISLE - (P1 - CELL)) + 'px', height: '14px' });
+  el('a rowl', RX, 263, '1F', { width: 'auto' });
+  function floor(f, y0, offset) {
+    f.rows.forEach((row, i) => {
+      const y = y0 + i * PY;
+      el('a rowl', RX, y, row.row);
+      el('a rowl', RR - 12, y, row.row, { textAlign: 'right' });
+      for (let n = row.first; n <= row.last; n++) {
+        if ((row.unavailable || []).includes(n)) continue;
+        const gaps = f.aisleAfter.filter(a => n > a).length;
+        const x = Math.round(SX0 + offset + (n - 1) * P1 + gaps * AISLE);
+        el('seat', x, y);
+        B.seats.push([`${f.name}-${row.row}-${n}`, x, y, CELL, CELL]);
+      }
+    });
+  }
+  const [F1, F2] = seating.floors;
+  floor(F1, 284, 0);
+  const w1 = 26 * P1 + AISLE, w2 = 22 * P1 + 2 * AISLE, y2 = 284 + 13 * PY + 16;
+  el('a rowl', RX, y2 - 16, '2F', { width: 'auto' });
+  floor(F2, y2, Math.round((w1 - w2) / 2));
+  B.seatPal = ['#7FA2A1', '#4A8285', '#1A6B72'];
+
+  // 03 SUMMARY — 표는 오른쪽 장 폭 전체. 지퍼백 안쪽 선은 비닐 너머로 보이게(살짝 흐리고 번지게) 그린 뒤 bag.png(이끼·가장자리·반사광)를 얹는다
+  el('a lab', RX, 590, '<b>03</b>SUMMARY');
+  const FY = [611, 645, 679, 713, 747], DIV = 758;
+  const BAG = '1043.5,629 1200,629 1200,900 1007.4,900';   // 지퍼백 왼쪽 끝 (배경에서 잼): x = 1043.5 - 0.134·(y - 631)
+  const segs = FY.map(y => `<line x1="${RX}" y1="${y + .5}" x2="${RR}" y2="${y + .5}"/>`).join('')
+    + `<line x1="${DIV + .5}" y1="${FY[0]}" x2="${DIV + .5}" y2="${FY[4] + 1}"/>`;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', 1200); svg.setAttribute('height', 900);
+  svg.style.cssText = 'position:absolute;left:0;top:0';
+  svg.innerHTML = `<defs>
+    <clipPath id="bagIn"><polygon points="${BAG}"/></clipPath>
+    <clipPath id="bagOut"><path clip-rule="evenodd" d="M0 0H1200V900H0Z M${BAG.split(' ').join(' L')}Z"/></clipPath>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="0" y="0" width="1200" height="900"><feGaussianBlur stdDeviation="0.55"/></filter></defs>
+    <g clip-path="url(#bagOut)" stroke="rgba(42,47,49,.55)" stroke-width="1" shape-rendering="crispEdges">${segs}</g>
+    <g clip-path="url(#bagIn)"><g filter="url(#soft)" stroke="rgba(42,47,49,.95)" stroke-width="1.15">${segs}</g></g>`;
+  card.appendChild(svg);
+  const bag = document.createElement('img'); bag.src = '_recap2_src/bag.png'; bag.className = 'a';
+  Object.assign(bag.style, { left: '1015px', top: '625px', width: '135px', height: '195px' }); card.appendChild(bag);
+  await bag.decode();
+  const KEYS = ['TOTAL', 'PERIOD', 'SEATS', 'MOST SEEN'];
+  KEYS.forEach((k, i) => el('a fk', RX + 8, FY[i] + 11, k));
+  // 값 자리: 칸 왼쪽 DIV+12, 바닥선 = 칸 가운데 아래
+  B.summary = { x: DIV + 12, maxRight: 1000,
+    total: { baseline: FY[0] + 26, size: 22, ofSize: 12, gap: 3 },
+    period: { baseline: FY[1] + 22, size: 14 },
+    seats: { baseline: FY[2] + 22, size: 14 },
+    most: { baseline: FY[3] + 22, size: 14, numSize: 15, gap: 6 } };
+  B.colors = { ink: '#2A2F31', mute: '#4F5556', num: '#3B5F60', teal: '#1A6B72' };
+
+  await Promise.all([...card.querySelectorAll('img')].map(im => im.decode().catch(() => {})));
+  window.BAKE = B;
+})();
+</script>
+</body>
+</html>

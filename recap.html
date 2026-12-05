@@ -25,6 +25,11 @@
   .save:disabled{opacity:.5;}
   .save.ghost{background:var(--bg3);color:var(--text);}
   .save[hidden]{display:none;}
+  /* 디자인 바꾸기 — 카드 밖. v2(recap2.html) 와 서로 잇는다 */
+  .ver{display:flex;gap:6px;align-items:center;justify-content:flex-end;padding:10px 16px 0;font-size:12px;color:var(--text3);}
+  .ver a,.ver b{padding:3px 8px;border-radius:6px;text-decoration:none;}
+  .ver a{color:var(--text2);border:1px solid var(--border);background:var(--bg2);}
+  .ver b{color:#fff;background:var(--accent);font-weight:700;}
   .stage{padding:16px;}
   /* 카드는 1080px 그대로 두고 축소해서 보여준다. 프레임이 축소된 크기를 차지해야 페이지가 옆으로 넓어지지 않는다 */
   .frame{position:relative;margin:0 auto;overflow:hidden;min-height:120px;}
@@ -83,6 +88,7 @@
   <button class="save ghost" id="btn-share" hidden disabled>공유</button>
   <button class="save" id="btn-save" disabled>이미지 저장</button>
 </div>
+<nav class="ver" aria-label="정산판 디자인">정산판 디자인 <b aria-current="page">v1</b><a href="recap2.html">v2</a></nav>
 <div class="stage"><div class="frame" id="frame"><div class="msg" id="msg">기록을 불러오는 중…</div><div class="scaler" id="scaler"></div></div></div>
 
 <!-- 앱을 숨겨 띄워 배역·스케줄·기록·좌석 배치를 그대로 읽는다 (좌석도 규칙을 두 벌 두지 않기 위해) -->
