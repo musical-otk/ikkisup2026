@@ -142,8 +142,7 @@ function draw(g, L, base, d) {
   g.fillText('/ ' + L.scheduleLength, S.x + nw + S.total.gap, S.total.baseline);
   if (!d.n) return;
 
-  g.font = F.cp(S.period.size); g.fillStyle = C.ink;
-  g.fillText(periodText(d.first, d.last), S.x, S.period.baseline);
+  // 기간은 그림에 구워져 있다(공연 기간)
   g.font = F.plex(S.seats.size); g.fillStyle = C.ink;
   g.fillText(Object.keys(d.heat).length + '곳', S.x, S.seats.baseline);
   if (d.most) {

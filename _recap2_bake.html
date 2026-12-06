@@ -160,6 +160,8 @@ const loadJson = n => fetch(n, { cache: 'no-store' }).then(r => r.json());
   await bag.decode();
   const KEYS = ['TOTAL', 'PERIOD', 'SEATS', 'MOST SEEN'];
   KEYS.forEach((k, i) => el('a fk', RX + 8, FY[i] + 11, k));
+  // 기간은 공연 기간으로 고정해 굽는다 (폰에서 canvas 글꼴이 대체 글꼴로 찍히던 것 — 12/6)
+  el('a', DIV + 12, FY[1] + 11, info.startDate.replace(/-/g, '.') + ' — ' + info.endDate.slice(5).replace('-', '.'), { font: "400 14px/14px 'CP'", color: '#2A2F31', whiteSpace: 'nowrap' });
   // 값 자리: 칸 왼쪽 DIV+12, 바닥선 = 칸 가운데 아래
   B.summary = { x: DIV + 12, maxRight: 1000,
     total: { baseline: FY[0] + 26, size: 22, ofSize: 12, gap: 3 },
