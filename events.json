@@ -178,7 +178,7 @@
     "endDate": "2026-12-12",
     "times": ["19:00"],
     "color": "#E0605A",
-    "description": "전체 막공 · 12/12(토) 19시 · 12/13(일) 14시 · 12/13(일) 18시",
+    "description": "전체 막공",
     "url": "https://x.com/_LIVECONNECTION/status/2115685370100842963"
   },
   {
@@ -187,7 +187,7 @@
     "endDate": "2026-12-13",
     "times": ["14:00", "18:00"],
     "color": "#E0605A",
-    "description": "전체 막공 · 12/12(토) 19시 · 12/13(일) 14시 · 12/13(일) 18시",
+    "description": "전체 막공",
     "url": "https://x.com/_LIVECONNECTION/status/2115685370100842963"
   }
 ]
